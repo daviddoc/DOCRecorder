@@ -161,6 +161,34 @@ class SherpaOnnxTranscriptionEngine : TranscriptionEngine {
                 setFieldOrSetter(modelCfg, "transducer", transducerCfg)
                 setFieldOrSetter(modelCfg, "modelType", "nemo_transducer")
             }
+            ModelType.ASR_SHERPA_COHERE -> {
+                val encoder = files.firstOrNull { it.name.contains("encoder", true) && it.extension == "onnx" }
+                    ?: error("Falta encoder.onnx / cohere-encoder.int8.onnx para Cohere Transcribe 2")
+                val decoder = files.firstOrNull { it.name.contains("decoder", true) && it.extension == "onnx" }
+                    ?: error("Falta decoder.onnx / cohere-decoder.int8.onnx para Cohere Transcribe 2")
+                val cohereCls = Class.forName("com.k2fsa.sherpa.onnx.OfflineCohereTranscribeModelConfig")
+                val cohereCfg = cohereCls.getDeclaredConstructor().newInstance()
+                setFieldOrSetter(cohereCfg, "encoder", encoder.absolutePath)
+                setFieldOrSetter(cohereCfg, "decoder", decoder.absolutePath)
+                setFieldOrSetter(cohereCfg, "language", "es")
+                setFieldOrSetter(cohereCfg, "usePunct", true)
+                setFieldOrSetter(cohereCfg, "useItn", true)
+                setFieldOrSetter(modelCfg, "cohereTranscribe", cohereCfg)
+            }
+            ModelType.ASR_SHERPA_CANARY -> {
+                val encoder = files.firstOrNull { it.name.contains("encoder", true) && it.extension == "onnx" }
+                    ?: error("Falta encoder.int8.onnx para NVIDIA Canary Flash")
+                val decoder = files.firstOrNull { it.name.contains("decoder", true) && it.extension == "onnx" }
+                    ?: error("Falta decoder.int8.onnx para NVIDIA Canary Flash")
+                val canaryCls = Class.forName("com.k2fsa.sherpa.onnx.OfflineCanaryModelConfig")
+                val canaryCfg = canaryCls.getDeclaredConstructor().newInstance()
+                setFieldOrSetter(canaryCfg, "encoder", encoder.absolutePath)
+                setFieldOrSetter(canaryCfg, "decoder", decoder.absolutePath)
+                setFieldOrSetter(canaryCfg, "srcLang", "es")
+                setFieldOrSetter(canaryCfg, "tgtLang", "es")
+                setFieldOrSetter(canaryCfg, "usePnc", true)
+                setFieldOrSetter(modelCfg, "canary", canaryCfg)
+            }
             ModelType.ASR_SHERPA_WHISPER -> {
                 val encoder = files.firstOrNull { it.name.contains("encoder", true) && it.extension == "onnx" }
                     ?: error("Falta encoder.onnx para Whisper ONNX")

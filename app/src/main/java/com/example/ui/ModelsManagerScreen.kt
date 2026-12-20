@@ -77,14 +77,21 @@ fun ModelsManagerScreen(
 
     val colors = InkTheme.colors
     val spacing = InkTheme.spacing
-    var pendingImportType by remember { mutableStateOf(ModelType.LLM_GGUF) }
     var showCustomUrlDialog by remember { mutableStateOf(false) }
 
-    val safLauncher = rememberLauncherForActivityResult(
+    val importAsrLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            onImportUri(uri, pendingImportType)
+            onImportUri(uri, ModelType.ASR_SHERPA_PARAKEET)
+        }
+    }
+
+    val importLlmLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportUri(uri, ModelType.LLM_GGUF)
         }
     }
 
@@ -174,23 +181,17 @@ fun ModelsManagerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     InkOutlinedButton(
-                        text = "Importar ASR",
+                        text = "Voz (.onnx)",
                         icon = Icons.Rounded.FolderOpen,
-                        onClick = {
-                            pendingImportType = ModelType.ASR_SHERPA_PARAKEET
-                            safLauncher.launch(arrayOf("*/*"))
-                        },
+                        onClick = { importAsrLauncher.launch(arrayOf("*/*")) },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("models_import_asr_button")
                     )
                     InkPrimaryButton(
-                        text = "Importar .gguf",
+                        text = "Resumen (.gguf)",
                         icon = Icons.Rounded.FolderOpen,
-                        onClick = {
-                            pendingImportType = ModelType.LLM_GGUF
-                            safLauncher.launch(arrayOf("*/*"))
-                        },
+                        onClick = { importLlmLauncher.launch(arrayOf("*/*")) },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("models_import_gguf_button")

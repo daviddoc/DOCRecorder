@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -417,9 +419,9 @@ private fun InkNavButton(
     val bg = if (selected) colors.ink else colors.paper
     val fg = if (selected) colors.paper else colors.ink
 
-    Row(
+    Column(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
             .clip(shape)
             .background(bg, shape)
             .then(
@@ -427,23 +429,28 @@ private fun InkNavButton(
                 else Modifier
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
             .testTag("nav_tab_${destination.name}"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
             contentDescription = destination.label,
             tint = fg,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(21.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = destination.label,
-            style = InkTheme.typography.button,
+            style = InkTheme.typography.caption.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
             color = fg,
-            maxLines = 1
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

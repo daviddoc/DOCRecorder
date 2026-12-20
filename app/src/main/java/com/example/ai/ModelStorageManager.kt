@@ -47,11 +47,74 @@ class ModelStorageManager(
 
     val curatedCatalog: List<CuratedModelPreset> = listOf(
         CuratedModelPreset(
+            id = "parakeet-ultra-0.6b-int8",
+            displayName = "Parakeet Ultra 0.6B (int8 · Recomendado)",
+            type = ModelType.ASR_SHERPA_PARAKEET,
+            estimatedSizeLabel = "~640 MB",
+            description = "Mejor equilibrio velocidad + baja tasa de error en español y 25 idiomas (moondream/parakeet-ultra ONNX int8).",
+            files = listOf(
+                ModelDownloadFile("encoder.int8.onnx", "https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8/resolve/main/encoder.int8.onnx"),
+                ModelDownloadFile("decoder.int8.onnx", "https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8/resolve/main/decoder.int8.onnx"),
+                ModelDownloadFile("joiner.int8.onnx", "https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8/resolve/main/joiner.int8.onnx"),
+                ModelDownloadFile("tokens.txt", "https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8/resolve/main/tokens.txt")
+            )
+        ),
+        CuratedModelPreset(
+            id = "cohere-transcribe-2.0-nano-int8",
+            displayName = "Cohere Transcribe 2.0 Nano (int8)",
+            type = ModelType.ASR_SHERPA_COHERE,
+            estimatedSizeLabel = "~910 MB",
+            description = "Cohere 2 (450M) oficial para sherpa-onnx: texto muy limpio en español, puntuación y normalización automática.",
+            files = listOf(
+                ModelDownloadFile("cohere-encoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-cohere-transcribe-2.0-nano-int8/resolve/main/cohere-encoder.int8.onnx"),
+                ModelDownloadFile("cohere-decoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-cohere-transcribe-2.0-nano-int8/resolve/main/cohere-decoder.int8.onnx"),
+                ModelDownloadFile("tokens.txt", "https://huggingface.co/csukuangfj/sherpa-onnx-cohere-transcribe-2.0-nano-int8/resolve/main/tokens.txt")
+            )
+        ),
+        CuratedModelPreset(
+            id = "canary-180m-flash-es-int8",
+            displayName = "NVIDIA Canary 180M Flash (ES · Ultrarrápido)",
+            type = ModelType.ASR_SHERPA_CANARY,
+            estimatedSizeLabel = "~198 MB",
+            description = "Especializado en ES/EN/DE/FR: muy ligero, rapidísimo en CPU móvil y muy baja tasa de error con puntuación.",
+            files = listOf(
+                ModelDownloadFile("encoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/main/encoder.int8.onnx"),
+                ModelDownloadFile("decoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/main/decoder.int8.onnx"),
+                ModelDownloadFile("tokens.txt", "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/main/tokens.txt")
+            )
+        ),
+        CuratedModelPreset(
+            id = "whisper-large-v3-turbo-int8",
+            displayName = "Whisper Large-v3-Turbo (int8)",
+            type = ModelType.ASR_SHERPA_WHISPER,
+            estimatedSizeLabel = "~989 MB",
+            description = "Muy robusto con acentos, ruido de fondo y vocabulario técnico en español (versión rápida de Large v3).",
+            files = listOf(
+                ModelDownloadFile("turbo-encoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-encoder.int8.onnx"),
+                ModelDownloadFile("turbo-decoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-decoder.int8.onnx"),
+                ModelDownloadFile("turbo-tokens.txt", "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-tokens.txt")
+            )
+        ),
+        CuratedModelPreset(
+            id = "cohere-transcribe-2.0-2b-int8",
+            displayName = "Cohere Transcribe 2.0 (2B · Máxima calidad)",
+            type = ModelType.ASR_SHERPA_COHERE,
+            estimatedSizeLabel = "~2.05 GB",
+            description = "Modelo completo de 2B de Cohere 2 en int8: precisión tope de gama (requiere más RAM y tiempo de proceso).",
+            files = listOf(
+                ModelDownloadFile("encoder.onnx", "https://huggingface.co/sakurasui/cohere-transcribe-2.0-sherpa-onnx-int8/resolve/main/encoder.onnx"),
+                ModelDownloadFile("encoder.onnx.data", "https://huggingface.co/sakurasui/cohere-transcribe-2.0-sherpa-onnx-int8/resolve/main/encoder.onnx.data"),
+                ModelDownloadFile("decoder.onnx", "https://huggingface.co/sakurasui/cohere-transcribe-2.0-sherpa-onnx-int8/resolve/main/decoder.onnx"),
+                ModelDownloadFile("decoder.onnx.data", "https://huggingface.co/sakurasui/cohere-transcribe-2.0-sherpa-onnx-int8/resolve/main/decoder.onnx.data"),
+                ModelDownloadFile("tokens.txt", "https://huggingface.co/sakurasui/cohere-transcribe-2.0-sherpa-onnx-int8/resolve/main/tokens.txt")
+            )
+        ),
+        CuratedModelPreset(
             id = "parakeet-tdt-0.6b-v3-int8",
             displayName = "Parakeet TDT 0.6B v3 (int8)",
             type = ModelType.ASR_SHERPA_PARAKEET,
             estimatedSizeLabel = "~640 MB",
-            description = "NVIDIA Parakeet TDT (25 idiomas incl. español): altísima precisión y velocidad (sherpa-onnx).",
+            description = "NVIDIA Parakeet TDT v3 base (25 idiomas incl. español) en formato sherpa-onnx.",
             files = listOf(
                 ModelDownloadFile("encoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/encoder.int8.onnx"),
                 ModelDownloadFile("decoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/decoder.int8.onnx"),
@@ -64,22 +127,11 @@ class ModelStorageManager(
             displayName = "Whisper Small ONNX (int8)",
             type = ModelType.ASR_SHERPA_WHISPER,
             estimatedSizeLabel = "~250 MB",
-            description = "Gran equilibrio entre tamaño y precisión en español (sherpa-onnx).",
+            description = "Alternativa ligera y probada para español si buscas ocupar poco espacio.",
             files = listOf(
                 ModelDownloadFile("small-encoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-encoder.int8.onnx"),
                 ModelDownloadFile("small-decoder.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-decoder.int8.onnx"),
                 ModelDownloadFile("small-tokens.txt", "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-tokens.txt")
-            )
-        ),
-        CuratedModelPreset(
-            id = "sense-voice-small-int8",
-            displayName = "SenseVoice Small (int8)",
-            type = ModelType.ASR_SHERPA_SENSEVOICE,
-            estimatedSizeLabel = "~160 MB",
-            description = "Transcripción ultrarrápida y ligera con puntuación automática.",
-            files = listOf(
-                ModelDownloadFile("model.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx"),
-                ModelDownloadFile("tokens.txt", "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt")
             )
         ),
         CuratedModelPreset(
@@ -114,7 +166,29 @@ class ModelStorageManager(
     ): Result<LocalModelEntity> = withContext(Dispatchers.IO) {
         runCatching {
             val displayFileName = resolveFileName(uri) ?: "modelo_${System.currentTimeMillis()}"
-            val subDir = if (type.isAsr) "asr" else "llm"
+            val lowerName = displayFileName.lowercase()
+
+            // Guard against misclassifying LLM .gguf files as ASR or importing unsupported ASR .gguf
+            val resolvedType = when {
+                lowerName.endsWith(".gguf") -> {
+                    val looksLikeAsrGguf = lowerName.contains("parakeet") ||
+                        lowerName.contains("whisper") ||
+                        lowerName.contains("cohere-transcribe") ||
+                        lowerName.contains("canary") ||
+                        lowerName.contains("sensevoice")
+                    if (looksLikeAsrGguf) {
+                        error(
+                            "El archivo «$displayFileName» es un modelo ASR en formato .gguf (no compatible con sherpa-onnx). " +
+                                "Descarga su versión ONNX nativa (Parakeet Ultra, Cohere Transcribe 2 o Canary Flash) en el catálogo de abajo."
+                        )
+                    }
+                    ModelType.LLM_GGUF
+                }
+                lowerName.endsWith(".onnx") && !type.isAsr -> ModelType.ASR_SHERPA_PARAKEET
+                else -> type
+            }
+
+            val subDir = if (resolvedType.isAsr) "asr" else "llm"
             val destDir = File(modelsBaseDir(), subDir).apply { mkdirs() }
             val destFile = File(destDir, displayFileName)
 
@@ -136,7 +210,7 @@ class ModelStorageManager(
                 }
             } ?: error("No se pudo abrir el archivo seleccionado")
 
-            val ggufInfo = if (type == ModelType.LLM_GGUF) {
+            val ggufInfo = if (resolvedType == ModelType.LLM_GGUF) {
                 val parsed = GgufHeaderParser.inspect(destFile)
                 if (!parsed.isValid) {
                     destFile.delete()
@@ -149,7 +223,7 @@ class ModelStorageManager(
 
             val entity = LocalModelEntity(
                 displayName = displayFileName.removeSuffix(".gguf").removeSuffix(".onnx"),
-                type = type.name,
+                type = resolvedType.name,
                 localPath = destFile.absolutePath,
                 sizeBytes = destFile.length(),
                 ggufInfo = ggufInfo,

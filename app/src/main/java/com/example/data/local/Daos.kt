@@ -130,19 +130,19 @@ interface LocalModelDao {
     @Query("SELECT * FROM local_models ORDER BY installedAt DESC")
     fun observeAll(): Flow<List<LocalModelEntity>>
 
-    @Query("SELECT * FROM local_models WHERE type IN ('ASR_SHERPA_PARAKEET', 'ASR_SHERPA_WHISPER', 'ASR_SHERPA_SENSEVOICE') ORDER BY isActive DESC, installedAt DESC")
+    @Query("SELECT * FROM local_models WHERE type != 'LLM_GGUF' ORDER BY isActive DESC, installedAt DESC")
     fun observeAsrModels(): Flow<List<LocalModelEntity>>
 
     @Query("SELECT * FROM local_models WHERE type = 'LLM_GGUF' ORDER BY isActive DESC, installedAt DESC")
     fun observeLlmModels(): Flow<List<LocalModelEntity>>
 
-    @Query("SELECT * FROM local_models WHERE isActive = 1 AND type IN ('ASR_SHERPA_PARAKEET', 'ASR_SHERPA_WHISPER', 'ASR_SHERPA_SENSEVOICE') LIMIT 1")
+    @Query("SELECT * FROM local_models WHERE isActive = 1 AND type != 'LLM_GGUF' LIMIT 1")
     suspend fun getActiveAsrModel(): LocalModelEntity?
 
     @Query("SELECT * FROM local_models WHERE isActive = 1 AND type = 'LLM_GGUF' LIMIT 1")
     suspend fun getActiveLlmModel(): LocalModelEntity?
 
-    @Query("UPDATE local_models SET isActive = 0 WHERE type IN ('ASR_SHERPA_PARAKEET', 'ASR_SHERPA_WHISPER', 'ASR_SHERPA_SENSEVOICE')")
+    @Query("UPDATE local_models SET isActive = 0 WHERE type != 'LLM_GGUF'")
     suspend fun clearActiveAsr()
 
     @Query("UPDATE local_models SET isActive = 0 WHERE type = 'LLM_GGUF'")
@@ -159,4 +159,7 @@ interface LocalModelDao {
 
     @Query("SELECT * FROM local_models WHERE id = :id")
     suspend fun getById(id: Long): LocalModelEntity?
+
+    @Query("UPDATE local_models SET type = 'LLM_GGUF' WHERE type != 'LLM_GGUF' AND LOWER(localPath) LIKE '%.gguf'")
+    suspend fun repairMisclassifiedGgufModels()
 }

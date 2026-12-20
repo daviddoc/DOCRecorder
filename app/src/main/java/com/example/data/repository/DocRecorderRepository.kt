@@ -25,6 +25,7 @@ class DocRecorderRepository(private val db: DocRecorderDatabase) {
         if (promptDao.count() == 0) {
             promptDao.insertAll(DocRecorderDatabase.defaultPromptTemplates)
         }
+        modelDao.repairMisclassifiedGgufModels()
     }
 
     fun observeRecordings(query: String): Flow<List<RecordingListItem>> =

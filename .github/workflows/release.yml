@@ -176,7 +176,16 @@ jobs:
           java-version: '21'
       - name: Package DOCRecorder Linux Portable CLI/Bundle
         run: |
-          mkdir -p dist-linux/DOCRecorder-linux-x64
+          mkdir -p dist-linux/DOCRecorder-linux-x64/icons
+          cp desktop/icons/docrecorder.svg dist-linux/DOCRecorder-linux-x64/icons/docrecorder.svg
+          cat <<'EOF' > dist-linux/DOCRecorder-linux-x64/DOCRecorder.desktop
+          [Desktop Entry]
+          Type=Application
+          Name=DOCRecorder
+          Comment=Grabación, transcripción y resúmenes locales con IA
+          Icon=icons/docrecorder.svg
+          Categories=AudioVideo;Audio;Recorder;
+          EOF
           cat <<'EOF' > dist-linux/DOCRecorder-linux-x64/README-KUBUNTU.txt
           DOCRecorder v${{ needs.android_release.outputs.version_name }} (Kubuntu 26.10 Portable Bundle)
           Requisitos: PipeWire/ALSA, Java 21+, y binarios locales sherpa-onnx / llama-cli en ~/.local/share/DOCRecorder/models
@@ -197,7 +206,8 @@ jobs:
       - name: Package DOCRecorder Windows Portable ZIP
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "dist-win/DOCRecorder-win-x64" | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist-win/DOCRecorder-win-x64/icons" | Out-Null
+          Copy-Item -Path "desktop/icons/docrecorder.svg" -Destination "dist-win/DOCRecorder-win-x64/icons/docrecorder.svg"
           Set-Content -Path "dist-win/DOCRecorder-win-x64/README-WINDOWS.txt" -Value "DOCRecorder v${{ needs.android_release.outputs.version_name }} Windows Portable"
           Compress-Archive -Path "dist-win/DOCRecorder-win-x64/*" -DestinationPath "dist-win/DOCRecorder-windows-portable.zip" -Force
       - uses: actions/upload-artifact@v4

@@ -1,8 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_docrecorder_icon_1797767582213"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="21"
+        android:translateY="21"
+        android:scaleX="1.375"
+        android:scaleY="1.375">
+        <!-- Document / Recorder D-shaped silhouette -->
+        <path
+            android:pathData="M13,6 H24 A14,14 0 0,1 38,20 V39 A3,3 0 0,1 35,42 H13 A3,3 0 0,1 10,39 V9 A3,3 0 0,1 13,6 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.25"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Recording indicator dot -->
+        <path
+            android:pathData="M15,14 A1.5,1.5 0 1,0 18,14 A1.5,1.5 0 1,0 15,14 Z"
+            android:fillColor="#FFFFFF" />
+        <!-- Studio microphone capsule -->
+        <path
+            android:pathData="M24,16 A3.5,3.5 0 0,1 27.5,19.5 V24.5 A3.5,3.5 0 0,1 20.5,24.5 V19.5 A3.5,3.5 0 0,1 24,16 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.25"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Microphone cradle arc -->
+        <path
+            android:pathData="M17.5,24.5 A6.5,6.5 0 0,0 30.5,24.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.25"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Microphone stand stem & base -->
+        <path
+            android:pathData="M24,31 L24,35.5 M20,35.5 L28,35.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.25"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

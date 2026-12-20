@@ -217,7 +217,9 @@ enum class ModelType(
     val engineBadge: String,
     val isAsr: Boolean
 ) {
-    ASR_SHERPA_PARAKEET("Parakeet TDT (sherpa-onnx)", "PARAKEET", true),
+    ASR_SHERPA_PARAKEET("Parakeet (sherpa-onnx)", "PARAKEET", true),
+    ASR_SHERPA_COHERE("Cohere Transcribe 2 (sherpa-onnx)", "COHERE 2", true),
+    ASR_SHERPA_CANARY("NVIDIA Canary Flash (sherpa-onnx)", "CANARY", true),
     ASR_SHERPA_WHISPER("Whisper ONNX (sherpa-onnx)", "WHISPER", true),
     ASR_SHERPA_SENSEVOICE("SenseVoice (sherpa-onnx)", "SENSEVOICE", true),
     LLM_GGUF("Modelo LLM Local (.gguf)", "GGUF", false);
