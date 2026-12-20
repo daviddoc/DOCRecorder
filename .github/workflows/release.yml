@@ -37,14 +37,22 @@ jobs:
         with:
           fetch-depth: 10
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Compute rolling version
         id: version
@@ -55,35 +63,61 @@ jobs:
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Bundle official sherpa-onnx Android AAR (Parakeet / Whisper / SenseVoice)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_sherpa_onnx_aar != false }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p app/libs
-          AAR_URL=$(curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest \
-            | jq -r '.assets[] | select(.name | test("sherpa-onnx.*\\.aar$")) | .browser_download_url' \
+          API_JSON=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest || echo "{}")
+          AAR_URL=$(echo "$API_JSON" \
+            | jq -r '(.assets // [])[] | select(.name | test("^sherpa-onnx-[0-9]+\\.[0-9]+\\.[0-9]+\\.aar$")) | .browser_download_url' \
             | head -n 1)
-          if [ -z "$AAR_URL" ]; then
-            AAR_URL=$(curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases \
-              | jq -r '.[].assets[] | select(.name | test("sherpa-onnx.*\\.aar$")) | .browser_download_url' \
-              | head -n 1)
+          if [ -z "$AAR_URL" ] || [ "$AAR_URL" = "null" ]; then
+            AAR_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases?per_page=10" \
+              | jq -r '(.[]?.assets // [])[] | select(.name | test("^sherpa-onnx-[0-9]+\\.[0-9]+\\.[0-9]+\\.aar$")) | .browser_download_url' \
+              | head -n 1 || true)
           fi
-          if [ -n "$AAR_URL" ]; then
-            echo "Downloading sherpa-onnx AAR: $AAR_URL"
-            curl -L --fail "$AAR_URL" -o app/libs/sherpa-onnx.aar
+          if [ -n "$AAR_URL" ] && [ "$AAR_URL" != "null" ]; then
+            echo "Downloading official sherpa-onnx Android AAR: $AAR_URL"
+            curl -fSL "$AAR_URL" -o app/libs/sherpa-onnx.aar
+            ls -lh app/libs/sherpa-onnx.aar
           else
-            echo "WARNING: No sherpa-onnx AAR found in recent releases."
+            echo "WARNING: Standard sherpa-onnx Android AAR not found; building without bundled ASR AAR."
           fi
 
-      - name: Decode persistent signing keystore
+      - name: Prepare debug & release signing keystores
         id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          # Ensure debug.keystore exists for debug unit test tasks
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -noprompt -keystore debug.keystore \
+                -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass android -keypass android \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+          # Decode persistent release keystore or generate ephemeral fallback
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/release.jks"
             echo "KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
             echo "has_keystore=true" >> "$GITHUB_OUTPUT"
           else
-            echo "WARNING: KEYSTORE_BASE64 secret not set. Generating ephemeral debug-compatible upload keystore."
-            keytool -genkeypair -v -keystore "${{ runner.temp }}/release.jks" \
+            echo "WARNING: KEYSTORE_BASE64 secret not set. Generating ephemeral upload keystore."
+            keytool -genkeypair -noprompt -keystore "${{ runner.temp }}/release.jks" \
               -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "docrecorder" -keypass "docrecorder" \
               -dname "CN=DOCRecorder,O=Local,C=ES"
@@ -94,14 +128,17 @@ jobs:
           fi
 
       - name: Run unit tests & assemble signed R8 Release APK
-        env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || env.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || env.KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease \
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
+          ${GRADLE_CMD} :app:testDebugUnitTest :app:assembleRelease \
             -PappVersionCode=${{ steps.version.outputs.code }} \
-            -PappVersionName=${{ steps.version.outputs.name }}
+            -PappVersionName=${{ steps.version.outputs.name }} \
+            --no-daemon --stacktrace
 
       - name: Prepare APK and version.json
         run: |
@@ -136,13 +173,13 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Package DOCRecorder Linux Portable CLI/Bundle
         run: |
           mkdir -p dist-linux/DOCRecorder-linux-x64
           cat <<'EOF' > dist-linux/DOCRecorder-linux-x64/README-KUBUNTU.txt
           DOCRecorder v${{ needs.android_release.outputs.version_name }} (Kubuntu 26.10 Portable Bundle)
-          Requisitos: PipeWire/ALSA, Java 17+, y binarios locales sherpa-onnx / llama-cli en ~/.local/share/DOCRecorder/models
+          Requisitos: PipeWire/ALSA, Java 21+, y binarios locales sherpa-onnx / llama-cli en ~/.local/share/DOCRecorder/models
           EOF
           tar -czf dist-linux/DOCRecorder-kubuntu-x64.tar.gz -C dist-linux DOCRecorder-linux-x64
       - uses: actions/upload-artifact@v4

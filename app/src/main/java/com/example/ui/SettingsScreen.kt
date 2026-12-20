@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Compress
-import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MicExternalOn
@@ -161,7 +161,7 @@ fun SettingsScreen(
                 InkSelectRow(
                     title = "Plantillas de prompts",
                     subtitle = "Crear, editar, duplicar o eliminar prompts de resumen",
-                    leadingIcon = Icons.Rounded.FormatListBulleted,
+                    leadingIcon = Icons.AutoMirrored.Rounded.FormatListBulleted,
                     value = "$promptCount plantillas",
                     onClick = onOpenPromptsManager,
                     modifier = Modifier.testTag("settings_prompts_row")
