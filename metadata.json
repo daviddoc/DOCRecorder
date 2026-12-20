@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "DOCRecorder",
+  "description": "Grabadora de audio de estudio, transcripción y resumen 100 % local con estética editorial Ink.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,3 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">My Application</string>
+    <string name="app_name">DOCRecorder</string>
+    <string name="tab_studio">Estudio</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_settings">Ajustes</string>
+    <string name="cd_back">Volver</string>
+    <string name="cd_record_start">Iniciar grabación</string>
+    <string name="cd_record_stop">Detener grabación</string>
+    <string name="cd_record_pause">Pausar grabación</string>
+    <string name="cd_record_resume">Reanudar grabación</string>
+    <string name="cd_dsp_settings">Ajustes de DSP en vivo</string>
+    <string name="cd_select_mic">Seleccionar micrófono</string>
+    <string name="cd_copy">Copiar al portapapeles</string>
+    <string name="cd_export_md">Exportar a Markdown</string>
+    <string name="cd_delete">Eliminar</string>
+    <string name="cd_play_pause">Reproducir o pausar audio</string>
+    <string name="cd_clear_search">Limpiar búsqueda</string>
+    <string name="cd_cancel_task">Cancelar proceso</string>
+    <string name="notif_channel_recording">Grabación en curso</string>
+    <string name="notif_channel_recording_desc">Muestra los controles de grabación de audio activa en segundo plano.</string>
+    <string name="notif_channel_ai">Procesamiento de IA local</string>
+    <string name="notif_channel_ai_desc">Progreso en tiempo real de transcripciones, compresión y resúmenes locales.</string>
+    <string name="notif_recording_title">DOCRecorder · Grabando</string>
+    <string name="notif_recording_paused_title">DOCRecorder · En pausa</string>
+    <string name="notif_action_pause">Pausar</string>
+    <string name="notif_action_resume">Reanudar</string>
+    <string name="notif_action_stop">Detener</string>
+    <string name="copied_to_clipboard">Copiado al portapapeles</string>
+    <string name="exported_markdown">Exportado correctamente en Markdown</string>
 </resources>
