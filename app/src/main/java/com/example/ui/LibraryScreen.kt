@@ -1,5 +1,8 @@
 package com.example.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MicNone
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +33,8 @@ import com.example.designsystem.InkBadge
 import com.example.designsystem.InkCard
 import com.example.designsystem.InkEmptyState
 import com.example.designsystem.InkFilterChip
+import com.example.designsystem.InkIconButton
+import com.example.designsystem.InkOutlinedButton
 import com.example.designsystem.InkPageHeader
 import com.example.designsystem.InkSearchBar
 import com.example.designsystem.InkTheme
@@ -45,17 +51,33 @@ fun LibraryScreen(
     onSearchQueryChange: (String) -> Unit,
     onSelectFilter: (LibraryFilter) -> Unit,
     onOpenRecording: (Long) -> Unit,
+    onImportMediaUri: (Uri) -> Unit,
     onGoToStudio: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = InkTheme.colors
     val spacing = InkTheme.spacing
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportMediaUri(uri)
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         InkPageHeader(
             title = "Biblioteca",
             trailing = {
-                InkBadge(text = "${recordings.size}", inverted = false)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InkIconButton(
+                        icon = Icons.Rounded.UploadFile,
+                        contentDescription = "Importar audio o vídeo",
+                        onClick = { mediaPicker.launch(arrayOf("audio/*", "video/*")) },
+                        modifier = Modifier.testTag("library_import_media_button")
+                    )
+                    InkBadge(text = "${recordings.size}", inverted = false)
+                }
             }
         )
 
@@ -84,18 +106,33 @@ fun LibraryScreen(
         }
 
         if (recordings.isEmpty()) {
-            InkEmptyState(
-                icon = Icons.Rounded.MicNone,
-                title = if (searchQuery.isBlank()) "Sin grabaciones aún" else "Sin resultados",
-                subtitle = if (searchQuery.isBlank()) {
-                    "Tus grabaciones, transcripciones locales y resúmenes aparecerán aquí."
-                } else {
-                    "Prueba con otra palabra clave o cambia el filtro activo."
-                },
-                actionLabel = if (searchQuery.isBlank()) "Ir al Estudio" else null,
-                onActionClick = if (searchQuery.isBlank()) onGoToStudio else null,
-                modifier = Modifier.weight(1f)
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                InkEmptyState(
+                    icon = Icons.Rounded.MicNone,
+                    title = if (searchQuery.isBlank()) "Sin grabaciones aún" else "Sin resultados",
+                    subtitle = if (searchQuery.isBlank()) {
+                        "Graba en Estudio o importa un archivo de audio o vídeo para transcribirlo en local."
+                    } else {
+                        "Prueba con otra palabra clave o cambia el filtro activo."
+                    },
+                    actionLabel = if (searchQuery.isBlank()) "Ir al Estudio" else null,
+                    onActionClick = if (searchQuery.isBlank()) onGoToStudio else null,
+                    modifier = Modifier.weight(1f)
+                )
+                if (searchQuery.isBlank()) {
+                    InkOutlinedButton(
+                        text = "Importar audio o vídeo",
+                        icon = Icons.Rounded.UploadFile,
+                        onClick = { mediaPicker.launch(arrayOf("audio/*", "video/*")) },
+                        modifier = Modifier
+                            .padding(bottom = 24.dp)
+                            .testTag("library_empty_import_button")
+                    )
+                }
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),

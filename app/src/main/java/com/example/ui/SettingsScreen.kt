@@ -238,9 +238,9 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     val repoLabel = if (preferences.githubOwner.isBlank()) {
-                        "Repositorio GitHub sin configurar"
+                        "Rolling Release: se configura sola al compilar en GitHub Actions"
                     } else {
-                        "github.com/${preferences.githubOwner}/${preferences.githubRepo} (tag latest)"
+                        "Rolling Release automática (tag latest) · ${preferences.githubOwner}/${preferences.githubRepo}"
                     }
                     Text(
                         text = repoLabel,
@@ -276,11 +276,13 @@ fun SettingsScreen(
                                 .weight(1f)
                                 .testTag("settings_check_updates_button")
                         )
-                        InkOutlinedButton(
-                            text = "Repo",
-                            onClick = { showRepoDialog = true },
-                            modifier = Modifier.testTag("settings_repo_button")
-                        )
+                        if (preferences.expertMode || preferences.githubOwner.isBlank()) {
+                            InkOutlinedButton(
+                                text = "Repo",
+                                onClick = { showRepoDialog = true },
+                                modifier = Modifier.testTag("settings_repo_button")
+                            )
+                        }
                     }
                 }
             }

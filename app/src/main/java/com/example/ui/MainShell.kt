@@ -40,6 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,11 +106,21 @@ fun DocRecorderMainShell(
     val asrModels by viewModel.asrModels.collectAsStateWithLifecycle()
     val llmModels by viewModel.llmModels.collectAsStateWithLifecycle()
     val modelTransfer by viewModel.modelTransfer.collectAsStateWithLifecycle()
+    val mediaImportState by viewModel.mediaImportState.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(RootDestination.STUDIO) }
     var subScreen by remember { mutableStateOf<SubScreen>(SubScreen.None) }
     var permissionDeniedDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mediaImportState.importedRecordingId) {
+        val id = mediaImportState.importedRecordingId
+        if (id != null) {
+            currentTab = RootDestination.LIBRARY
+            subScreen = SubScreen.RecordingDetail(id)
+            viewModel.consumeImportedRecording()
+        }
+    }
 
     val recordPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -180,6 +191,17 @@ fun DocRecorderMainShell(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Non-blocking Media Import Progress / Error Banner
+                if (mediaImportState.isImporting || !mediaImportState.errorMessage.isNullOrBlank()) {
+                    MediaImportBanner(
+                        state = mediaImportState,
+                        onDismissError = { viewModel.clearMediaImportError() },
+                        modifier = Modifier
+                            .widthIn(max = 640.dp)
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+
                 // Non-blocking Real-Time AI Progress / Notice Banner
                 if (aiProgress.isRunning || !aiProgress.errorMessage.isNullOrBlank() || !aiProgress.completionNotice.isNullOrBlank()) {
                     AiProgressBanner(
@@ -283,6 +305,7 @@ fun DocRecorderMainShell(
                                         onSearchQueryChange = { viewModel.updateSearchQuery(it) },
                                         onSelectFilter = { viewModel.setLibraryFilter(it) },
                                         onOpenRecording = { id -> subScreen = SubScreen.RecordingDetail(id) },
+                                        onImportMediaUri = { viewModel.importMediaUri(it) },
                                         onGoToStudio = { currentTab = RootDestination.STUDIO },
                                         modifier = contentMod
                                     )
@@ -520,6 +543,52 @@ private fun AiProgressBanner(
                     contentDescription = "Cerrar aviso",
                     bordered = false,
                     onClick = onDismiss
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaImportBanner(
+    state: MediaImportState,
+    onDismissError: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = InkTheme.colors
+    InkCard(
+        modifier = modifier.testTag("media_import_banner"),
+        emphasized = true,
+        contentPadding = 12.dp
+    ) {
+        if (state.isImporting) {
+            Text(
+                text = state.statusLabel.ifBlank { "Importando archivo multimedia…" },
+                style = InkTheme.typography.title.copy(fontWeight = FontWeight.Bold)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.ink,
+                trackColor = colors.hairline
+            )
+        } else if (!state.errorMessage.isNullOrBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = state.errorMessage,
+                    style = InkTheme.typography.subtitle,
+                    color = colors.error,
+                    modifier = Modifier.weight(1f)
+                )
+                InkIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "Cerrar error de importación",
+                    bordered = false,
+                    onClick = onDismissError
                 )
             }
         }

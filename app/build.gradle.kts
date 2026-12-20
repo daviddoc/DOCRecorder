@@ -21,8 +21,10 @@ android {
     versionCode = ciVersionCode
     versionName = ciVersionName
 
-    buildConfigField("String", "GITHUB_REPO_OWNER", "\"\"")
-    buildConfigField("String", "GITHUB_REPO_NAME", "\"DOCRecorder\"")
+    val ciRepoOwner = providers.gradleProperty("githubRepoOwner").orNull ?: ""
+    val ciRepoName = providers.gradleProperty("githubRepoName").orNull ?: "DOCRecorder"
+    buildConfigField("String", "GITHUB_REPO_OWNER", "\"$ciRepoOwner\"")
+    buildConfigField("String", "GITHUB_REPO_NAME", "\"$ciRepoName\"")
 
     ndk {
       abiFilters += listOf("arm64-v8a", "x86_64")

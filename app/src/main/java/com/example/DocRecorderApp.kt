@@ -8,6 +8,7 @@ import com.example.ai.SherpaOnnxTranscriptionEngine
 import com.example.audio.AudioDeviceRouter
 import com.example.audio.AudioPlaybackController
 import com.example.audio.AudioRecorderEngine
+import com.example.audio.MediaImporter
 import com.example.data.local.DocRecorderDatabase
 import com.example.data.prefs.UserPreferencesRepository
 import com.example.data.repository.DocRecorderRepository
@@ -23,6 +24,7 @@ class AppContainer(app: Application) {
     val preferencesRepository: UserPreferencesRepository = UserPreferencesRepository(app)
     val deviceRouter: AudioDeviceRouter = AudioDeviceRouter(app)
     val recorderEngine: AudioRecorderEngine = AudioRecorderEngine(app, deviceRouter, repository)
+    val mediaImporter: MediaImporter = MediaImporter(app, repository)
     val playbackController: AudioPlaybackController = AudioPlaybackController()
     val transcriptionEngine: SherpaOnnxTranscriptionEngine = SherpaOnnxTranscriptionEngine()
     val llmEngine: LlamaCppLlmEngine = LlamaCppLlmEngine()

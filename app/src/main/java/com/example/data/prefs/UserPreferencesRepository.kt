@@ -92,8 +92,8 @@ class UserPreferencesRepository(private val context: Context) {
                 ?: InkShapeStyle.ROUNDED,
             fontChoice = DocFontChoice.entries.firstOrNull { it.name == prefs[Keys.FONT_CHOICE] }
                 ?: DocFontChoice.PUBLIC_SANS,
-            githubOwner = prefs[Keys.GITHUB_OWNER] ?: BuildConfig.GITHUB_REPO_OWNER,
-            githubRepo = prefs[Keys.GITHUB_REPO] ?: BuildConfig.GITHUB_REPO_NAME
+            githubOwner = prefs[Keys.GITHUB_OWNER]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO_OWNER,
+            githubRepo = prefs[Keys.GITHUB_REPO]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO_NAME
         )
     }
 

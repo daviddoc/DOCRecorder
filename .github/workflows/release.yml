@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   android_release:
-    name: Build Android APK (R8 + Signed)
+    name: Build & Publish Android Rolling Release (latest)
     runs-on: ubuntu-latest
     outputs:
       version_code: ${{ steps.version.outputs.code }}
@@ -62,7 +62,7 @@ jobs:
           echo "code=${CODE}" >> "$GITHUB_OUTPUT"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
 
-      - name: Bundle official sherpa-onnx Android AAR (Parakeet / Whisper / SenseVoice)
+      - name: Bundle official sherpa-onnx Android AAR (Parakeet / Cohere / Canary / Whisper)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_sherpa_onnx_aar != false }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -96,7 +96,6 @@ jobs:
           SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          # Ensure debug.keystore exists for debug unit test tasks
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
               base64 -d debug.keystore.base64 > debug.keystore
@@ -108,7 +107,6 @@ jobs:
             fi
           fi
 
-          # Decode persistent release keystore or generate ephemeral fallback
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/release.jks"
             echo "KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
@@ -138,6 +136,8 @@ jobs:
           ${GRADLE_CMD} :app:testDebugUnitTest :app:assembleRelease \
             -PappVersionCode=${{ steps.version.outputs.code }} \
             -PappVersionName=${{ steps.version.outputs.name }} \
+            -PgithubRepoOwner=${{ github.repository_owner }} \
+            -PgithubRepoName=${{ github.event.repository.name }} \
             --no-daemon --stacktrace
 
       - name: Prepare APK and version.json
@@ -157,24 +157,30 @@ jobs:
           EOF
           cat dist/version.json
 
-      - name: Upload Android artifacts
-        uses: actions/upload-artifact@v4
+      - name: Publish directly to Rolling Release (tag latest, no Actions artifacts)
+        uses: softprops/action-gh-release@v2
         with:
-          name: docrecorder-android
-          path: dist/*
+          tag_name: latest
+          name: "DOCRecorder v${{ steps.version.outputs.name }} (build ${{ steps.version.outputs.code }})"
+          body: |
+            Rolling release automática de **DOCRecorder** (actualizada directamente en la etiqueta `latest`).
+            - **Versión:** `v${{ steps.version.outputs.name }}` (`versionCode: ${{ steps.version.outputs.code }}`)
+            - **Android:** APK firmado y optimizado con R8 (`DOCRecorder-release.apk`), con auto-actualización preconfigurada.
+            - **Auto-actualización:** Metadatos en `version.json`.
+          make_latest: true
+          overwrite_files: true
+          files: |
+            dist/DOCRecorder-release.apk
+            dist/version.json
 
   linux_kubuntu_portable:
-    name: Build Linux Portable (Kubuntu 26.10)
+    name: Build & Publish Linux Portable (Kubuntu 26.10)
     needs: android_release
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_linux_kubuntu == true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Package DOCRecorder Linux Portable CLI/Bundle
+      - name: Package DOCRecorder Linux Portable Bundle
         run: |
           mkdir -p dist-linux/DOCRecorder-linux-x64/icons
           cp desktop/icons/docrecorder.svg dist-linux/DOCRecorder-linux-x64/icons/docrecorder.svg
@@ -191,13 +197,15 @@ jobs:
           Requisitos: PipeWire/ALSA, Java 21+, y binarios locales sherpa-onnx / llama-cli en ~/.local/share/DOCRecorder/models
           EOF
           tar -czf dist-linux/DOCRecorder-kubuntu-x64.tar.gz -C dist-linux DOCRecorder-linux-x64
-      - uses: actions/upload-artifact@v4
+      - name: Attach Linux bundle to Rolling Release (latest)
+        uses: softprops/action-gh-release@v2
         with:
-          name: docrecorder-linux
-          path: dist-linux/DOCRecorder-kubuntu-x64.tar.gz
+          tag_name: latest
+          overwrite_files: true
+          files: dist-linux/DOCRecorder-kubuntu-x64.tar.gz
 
   windows_portable:
-    name: Build Windows Portable (.zip)
+    name: Build & Publish Windows Portable (.zip)
     needs: android_release
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_windows_portable == true }}
     runs-on: windows-latest
@@ -210,33 +218,9 @@ jobs:
           Copy-Item -Path "desktop/icons/docrecorder.svg" -Destination "dist-win/DOCRecorder-win-x64/icons/docrecorder.svg"
           Set-Content -Path "dist-win/DOCRecorder-win-x64/README-WINDOWS.txt" -Value "DOCRecorder v${{ needs.android_release.outputs.version_name }} Windows Portable"
           Compress-Archive -Path "dist-win/DOCRecorder-win-x64/*" -DestinationPath "dist-win/DOCRecorder-windows-portable.zip" -Force
-      - uses: actions/upload-artifact@v4
-        with:
-          name: docrecorder-windows
-          path: dist-win/DOCRecorder-windows-portable.zip
-
-  publish_rolling_release:
-    name: Publish Rolling Release (latest)
-    needs: [ android_release, linux_kubuntu_portable, windows_portable ]
-    if: ${{ always() && needs.android_release.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all built artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          merge-multiple: true
-
-      - name: Update single rolling release tag (latest)
+      - name: Attach Windows bundle to Rolling Release (latest)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "DOCRecorder v${{ needs.android_release.outputs.version_name }} (build ${{ needs.android_release.outputs.version_code }})"
-          body: |
-            Rolling release automática de **DOCRecorder**.
-            - **Versión:** `v${{ needs.android_release.outputs.version_name }}` (`versionCode: ${{ needs.android_release.outputs.version_code }}`)
-            - **Android:** APK optimizado con R8 y firmado con keystore persistente (`DOCRecorder-release.apk`).
-            - **Auto-actualización:** Metadatos en `version.json`.
-          make_latest: true
           overwrite_files: true
-          files: release-assets/*
+          files: dist-win/DOCRecorder-windows-portable.zip

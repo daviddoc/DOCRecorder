@@ -54,6 +54,13 @@ data class ModelTransferState(
     val isError: Boolean = false
 )
 
+data class MediaImportState(
+    val isImporting: Boolean = false,
+    val statusLabel: String = "",
+    val importedRecordingId: Long? = null,
+    val errorMessage: String? = null
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DocRecorderViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as DocRecorderApp).container
@@ -65,6 +72,7 @@ class DocRecorderViewModel(application: Application) : AndroidViewModel(applicat
     private val modelStorageManager = container.modelStorageManager
     private val orchestrator = container.inferenceOrchestrator
     private val updaterClient = container.updaterClient
+    private val mediaImporter = container.mediaImporter
 
     val preferences: StateFlow<UserPreferences> = prefsRepo.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
@@ -110,7 +118,11 @@ class DocRecorderViewModel(application: Application) : AndroidViewModel(applicat
     private val _modelTransfer = MutableStateFlow(ModelTransferState())
     val modelTransfer: StateFlow<ModelTransferState> = _modelTransfer.asStateFlow()
 
+    private val _mediaImportState = MutableStateFlow(MediaImportState())
+    val mediaImportState: StateFlow<MediaImportState> = _mediaImportState.asStateFlow()
+
     private var transferJob: Job? = null
+    private var mediaImportJob: Job? = null
 
     init {
         // Non-blocking startup update check (skipped silently when strictOfflineMode is enabled)
@@ -159,6 +171,45 @@ class DocRecorderViewModel(application: Application) : AndroidViewModel(applicat
     fun updateDspConfig(config: DspConfig) {
         recorderEngine.updateLiveDsp(config)
         viewModelScope.launch { prefsRepo.setDspConfig(config) }
+    }
+
+    // --- External Audio / Video Import ---
+    fun importMediaUri(uri: Uri) {
+        mediaImportJob?.cancel()
+        mediaImportJob = viewModelScope.launch {
+            _mediaImportState.value = MediaImportState(
+                isImporting = true,
+                statusLabel = "Preparando archivo…"
+            )
+            val result = mediaImporter.importFromUri(uri) { label ->
+                _mediaImportState.value = MediaImportState(
+                    isImporting = true,
+                    statusLabel = label
+                )
+            }
+            _mediaImportState.value = result.fold(
+                onSuccess = { newId ->
+                    MediaImportState(
+                        isImporting = false,
+                        importedRecordingId = newId
+                    )
+                },
+                onFailure = { err ->
+                    MediaImportState(
+                        isImporting = false,
+                        errorMessage = err.message ?: "No se pudo importar el archivo multimedia."
+                    )
+                }
+            )
+        }
+    }
+
+    fun consumeImportedRecording() {
+        _mediaImportState.value = _mediaImportState.value.copy(importedRecordingId = null)
+    }
+
+    fun clearMediaImportError() {
+        _mediaImportState.value = _mediaImportState.value.copy(errorMessage = null)
     }
 
     // --- Library & Detail ---

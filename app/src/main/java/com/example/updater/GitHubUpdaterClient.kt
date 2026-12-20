@@ -74,7 +74,9 @@ class GitHubUpdaterClient(private val context: Context) {
         }
         if (repoOwner.isBlank() || repoName.isBlank()) {
             if (!silent) {
-                _status.value = UpdateStatus.Error("Configura tu usuario y repositorio de GitHub en Ajustes.")
+                _status.value = UpdateStatus.Error(
+                    "Instala el APK de GitHub Releases (latest) para comprobar actualizaciones sin configurar usuario, o indícalo en Modo experto."
+                )
             }
             return@withContext
         }
@@ -86,6 +88,7 @@ class GitHubUpdaterClient(private val context: Context) {
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json")
+                .header("Cache-Control", "no-cache")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
