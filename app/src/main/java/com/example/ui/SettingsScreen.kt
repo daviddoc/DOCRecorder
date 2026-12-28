@@ -16,16 +16,20 @@ import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +47,7 @@ import com.example.designsystem.DocFontChoice
 import com.example.designsystem.DocFonts
 import com.example.designsystem.InkBadge
 import com.example.designsystem.InkCard
-import com.example.designsystem.InkDialog
+import com.example.designsystem.InkDashedDivider
 import com.example.designsystem.InkListRow
 import com.example.designsystem.InkModalBottomSheet
 import com.example.designsystem.InkOutlinedButton
@@ -53,13 +57,15 @@ import com.example.designsystem.InkSectionHeader
 import com.example.designsystem.InkSelectRow
 import com.example.designsystem.InkShapeStyle
 import com.example.designsystem.InkSwitchRow
-import com.example.designsystem.InkTextField
 import com.example.designsystem.InkTheme
 import com.example.domain.AudioFormatProfile
 import com.example.domain.AudioSourceProfile
 import com.example.domain.RecordingModePreset
 import com.example.domain.ThemeMode
 import com.example.updater.UpdateStatus
+import com.example.updater.UpdateValidator
+import com.example.updater.ValidatedUpdate
+import java.io.File
 
 @Composable
 fun SettingsScreen(
@@ -67,6 +73,8 @@ fun SettingsScreen(
     asrModelCount: Int,
     llmModelCount: Int,
     promptCount: Int,
+    installedVersionDisplay: String,
+    isLocalBuild: Boolean,
     updateStatus: UpdateStatus,
     onApplyRecordingMode: (RecordingModePreset) -> Unit,
     onSelectFormat: (AudioFormatProfile) -> Unit,
@@ -78,8 +86,10 @@ fun SettingsScreen(
     onSelectTheme: (ThemeMode) -> Unit,
     onSelectShape: (InkShapeStyle) -> Unit,
     onSelectFont: (DocFontChoice) -> Unit,
-    onSaveGitHubRepo: (String, String) -> Unit,
     onCheckUpdates: () -> Unit,
+    onDownloadUpdate: (ValidatedUpdate) -> Unit,
+    onInstallUpdate: (File) -> Unit,
+    onOpenReleasesPage: (String) -> Unit,
     onOpenModelsManager: () -> Unit,
     onOpenPromptsManager: () -> Unit,
     modifier: Modifier = Modifier
@@ -93,7 +103,6 @@ fun SettingsScreen(
     var showThemeSheet by remember { mutableStateOf(false) }
     var showShapeSheet by remember { mutableStateOf(false) }
     var showFontSheet by remember { mutableStateOf(false) }
-    var showRepoDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         InkPageHeader(title = "Ajustes")
@@ -210,7 +219,16 @@ fun SettingsScreen(
             }
 
             item {
-                InkSectionHeader(title = "Versión y actualizaciones")
+                InkSectionHeader(title = "Actualizaciones")
+                val availableUpdate: ValidatedUpdate? = when (updateStatus) {
+                    is UpdateStatus.UpdateAvailable -> updateStatus.update
+                    is UpdateStatus.Downloading -> updateStatus.update
+                    is UpdateStatus.Verifying -> updateStatus.update
+                    is UpdateStatus.ReadyToInstall -> updateStatus.update
+                    is UpdateStatus.Error -> updateStatus.lastAvailable
+                    else -> null
+                }
+
                 InkCard(
                     modifier = Modifier.padding(horizontal = spacing.screenHorizontal, vertical = 8.dp),
                     contentPadding = 14.dp
@@ -226,64 +244,160 @@ fun SettingsScreen(
                                 style = InkTheme.typography.title.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
-                                style = InkTheme.typography.body.copy(fontFamily = DocFonts.Mono),
+                                text = installedVersionDisplay,
+                                style = InkTheme.typography.caption.copy(fontFamily = DocFonts.Mono),
                                 color = colors.inkSecondary,
                                 modifier = Modifier.testTag("settings_version_text")
                             )
                         }
-                        InkBadge(text = "LATEST", inverted = false)
+                        InkBadge(text = "ESTABLE", inverted = false)
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    val repoLabel = if (preferences.githubOwner.isBlank()) {
-                        "Rolling Release: se configura sola al compilar en GitHub Actions"
-                    } else {
-                        "Rolling Release automática (tag latest) · ${preferences.githubOwner}/${preferences.githubRepo}"
+                    when (updateStatus) {
+                        is UpdateStatus.Checking -> {
+                            Text(
+                                text = "Buscando actualizaciones…",
+                                style = InkTheme.typography.subtitle,
+                                color = colors.ink
+                            )
+                        }
+                        is UpdateStatus.UpToDate -> {
+                            Text(
+                                text = "Tienes la última versión (${BuildConfig.VERSION_NAME}).",
+                                style = InkTheme.typography.subtitle,
+                                color = colors.ink,
+                                modifier = Modifier.testTag("settings_up_to_date_text")
+                            )
+                        }
+                        is UpdateStatus.Error -> {
+                            Text(
+                                text = updateStatus.message,
+                                style = InkTheme.typography.subtitle,
+                                color = colors.error,
+                                modifier = Modifier.testTag("settings_update_error_text")
+                            )
+                        }
+                        is UpdateStatus.Idle -> {
+                            if (isLocalBuild) {
+                                Text(
+                                    text = "Compilación local: las actualizaciones automáticas están desactivadas.",
+                                    style = InkTheme.typography.caption,
+                                    color = colors.inkMuted
+                                )
+                            }
+                        }
+                        else -> Unit
                     }
-                    Text(
-                        text = repoLabel,
-                        style = InkTheme.typography.caption.copy(fontFamily = DocFonts.Mono)
-                    )
 
-                    val statusLine = when (updateStatus) {
-                        is UpdateStatus.Idle -> null
-                        is UpdateStatus.Checking -> "Consultando version.json en GitHub…"
-                        is UpdateStatus.UpToDate -> "Estás en la versión más reciente."
-                        is UpdateStatus.UpdateAvailable -> "Nueva versión v${updateStatus.remote.versionName} disponible."
-                        is UpdateStatus.Downloading -> "Descargando APK (${updateStatus.percent}%)…"
-                        is UpdateStatus.ReadyToInstall -> "APK listo para instalar."
-                        is UpdateStatus.Error -> updateStatus.message
-                    }
-                    if (statusLine != null) {
+                    if (availableUpdate != null) {
+                        val dateText = formatSpanishReleaseDate(availableUpdate.publishedAtIso)
+                        val sizeText = formatSpanishSize(availableUpdate.sizeBytes)
+                        val headerParts = listOfNotNull(
+                            "Versión ${availableUpdate.version} disponible",
+                            dateText.takeIf { it.isNotBlank() },
+                            "$sizeText (instalada: ${BuildConfig.VERSION_NAME})"
+                        ).joinToString(" · ")
+
                         Spacer(modifier = Modifier.height(6.dp))
+                        InkDashedDivider(alpha = 0.5f)
+                        Spacer(modifier = Modifier.height(10.dp))
+
                         Text(
-                            text = statusLine,
-                            style = InkTheme.typography.subtitle,
-                            color = if (updateStatus is UpdateStatus.Error) colors.error else colors.ink
+                            text = headerParts,
+                            style = InkTheme.typography.subtitle.copy(fontWeight = FontWeight.Bold),
+                            color = colors.ink,
+                            modifier = Modifier.testTag("settings_update_available_header")
                         )
+
+                        if (availableUpdate.changelogMarkdown.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            SimpleMarkdownNotes(
+                                markdown = availableUpdate.changelogMarkdown,
+                                modifier = Modifier.testTag("settings_update_notes")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        when (updateStatus) {
+                            is UpdateStatus.Downloading -> {
+                                Text(
+                                    text = "Descargando la versión ${availableUpdate.version}… ${updateStatus.percent} %",
+                                    style = InkTheme.typography.caption.copy(fontFamily = DocFonts.Mono),
+                                    color = colors.ink
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LinearProgressIndicator(
+                                    progress = { (updateStatus.percent / 100f).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = colors.ink,
+                                    trackColor = colors.hairline
+                                )
+                            }
+                            is UpdateStatus.Verifying -> {
+                                Text(
+                                    text = "Comprobando…",
+                                    style = InkTheme.typography.caption.copy(fontFamily = DocFonts.Mono),
+                                    color = colors.ink
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = colors.ink,
+                                    trackColor = colors.hairline
+                                )
+                            }
+                            is UpdateStatus.ReadyToInstall -> {
+                                InkPrimaryButton(
+                                    text = "Instalar versión ${availableUpdate.version}",
+                                    icon = Icons.Rounded.InstallMobile,
+                                    onClick = { onInstallUpdate(updateStatus.apkFile) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("settings_install_update_button")
+                                )
+                            }
+                            else -> {
+                                InkPrimaryButton(
+                                    text = "Descargar",
+                                    icon = Icons.Rounded.Download,
+                                    enabled = !preferences.strictOfflineMode,
+                                    onClick = { onDownloadUpdate(availableUpdate) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("settings_download_update_button")
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        InkPrimaryButton(
-                            text = "Buscar actualizaciones",
-                            icon = Icons.Rounded.SystemUpdate,
-                            enabled = !preferences.strictOfflineMode && updateStatus !is UpdateStatus.Checking,
-                            onClick = onCheckUpdates,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_check_updates_button")
-                        )
-                        if (preferences.expertMode || preferences.githubOwner.isBlank()) {
-                            InkOutlinedButton(
-                                text = "Repo",
-                                onClick = { showRepoDialog = true },
-                                modifier = Modifier.testTag("settings_repo_button")
+                    InkOutlinedButton(
+                        text = "Buscar actualizaciones",
+                        icon = Icons.Rounded.SystemUpdate,
+                        enabled = !preferences.strictOfflineMode &&
+                            updateStatus !is UpdateStatus.Checking &&
+                            updateStatus !is UpdateStatus.Downloading &&
+                            updateStatus !is UpdateStatus.Verifying,
+                        onClick = onCheckUpdates,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_check_updates_button")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    InkOutlinedButton(
+                        text = "Ver las versiones en GitHub",
+                        icon = Icons.Rounded.OpenInNew,
+                        onClick = {
+                            onOpenReleasesPage(
+                                availableUpdate?.releaseUrl ?: UpdateValidator.RELEASES_PAGE_URL
                             )
-                        }
-                    }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_view_releases_button")
+                    )
                 }
             }
         }
@@ -467,35 +581,6 @@ fun SettingsScreen(
                     }
                 )
             }
-        }
-    }
-
-    if (showRepoDialog) {
-        var ownerDraft by remember(preferences.githubOwner) { mutableStateOf(preferences.githubOwner) }
-        var repoDraft by remember(preferences.githubRepo) { mutableStateOf(preferences.githubRepo) }
-        InkDialog(
-            title = "Repositorio GitHub Releases",
-            onDismissRequest = { showRepoDialog = false },
-            dismissText = "Cancelar",
-            confirmText = "Guardar",
-            onConfirm = {
-                onSaveGitHubRepo(ownerDraft, repoDraft)
-                showRepoDialog = false
-            }
-        ) {
-            InkTextField(
-                value = ownerDraft,
-                onValueChange = { ownerDraft = it },
-                label = "Usuario / Organización",
-                placeholder = "ej. tu-usuario"
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            InkTextField(
-                value = repoDraft,
-                onValueChange = { repoDraft = it },
-                label = "Repositorio",
-                placeholder = "DOCRecorder"
-            )
         }
     }
 }

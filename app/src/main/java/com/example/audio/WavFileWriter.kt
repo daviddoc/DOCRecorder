@@ -40,6 +40,12 @@ class WavFileWriter(
         totalPcmBytes += bytes.size.toLong()
     }
 
+    fun writeRawPcmBytes(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size) {
+        if (closed || length <= 0) return
+        output.write(bytes, offset, length)
+        totalPcmBytes += length.toLong()
+    }
+
     fun finalizeFile(): Long {
         if (closed) return file.length()
         closed = true

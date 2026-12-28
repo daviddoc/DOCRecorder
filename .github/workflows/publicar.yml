@@ -1,0 +1,120 @@
+name: Publicar versión
+
+on:
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: "Tipo de incremento SemVer"
+        type: choice
+        required: true
+        default: parche
+        options:
+          - parche
+          - menor
+          - mayor
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preparar:
+    name: Preparar versión y borrador
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.subir.outputs.version }}
+      tag: ${{ steps.subir.outputs.tag }}
+    steps:
+      - name: Descargar rama main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Subir versión y actualizar CHANGELOG y README
+        id: subir
+        run: |
+          python3 scripts/version.py subir "${{ inputs.tipo }}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Comprobar que la etiqueta no existe
+        run: |
+          TAG="${{ steps.subir.outputs.tag }}"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::La etiqueta ${TAG} ya existe."
+            exit 1
+          fi
+
+      - name: Extraer notas de la versión
+        run: |
+          python3 scripts/version.py notas "${{ steps.subir.outputs.version }}" > notas.md
+          cat notas.md
+
+      - name: Crear commit, etiqueta anotada y subir a main
+        run: |
+          VERSION="${{ steps.subir.outputs.version }}"
+          TAG="${{ steps.subir.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.properties CHANGELOG.md README.md
+          git commit -m "Versión ${VERSION}"
+          git tag -a "${TAG}" -m "DOCRecorder ${VERSION}"
+          git push origin HEAD:main
+          git push origin "${TAG}"
+
+      - name: Crear release en borrador en GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.subir.outputs.version }}"
+          TAG="${{ steps.subir.outputs.tag }}"
+          gh release create "${TAG}" \
+            --draft \
+            --verify-tag \
+            --title "DOCRecorder ${VERSION}" \
+            --notes-file notas.md
+
+  android:
+    name: Android (ARM64)
+    needs: preparar
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android.yml
+    with:
+      tag: ${{ needs.preparar.outputs.tag }}
+    secrets: inherit
+
+  publicar:
+    name: Comprobar y publicar versión
+    needs: [preparar, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar código de la etiqueta
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preparar.outputs.tag }}
+          fetch-depth: 1
+
+      - name: Comprobar archivos de la release en borrador
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/publicar.py comprobar "${{ needs.preparar.outputs.tag }}"
+
+      - name: Publicar release como última versión estable
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${{ needs.preparar.outputs.tag }}" --draft=false --latest
+
+      - name: Transición desde antigua rolling release (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/publicar.py transicion "${{ needs.preparar.outputs.tag }}"

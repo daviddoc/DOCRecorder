@@ -66,7 +66,6 @@ import com.example.designsystem.InkHairlineDivider
 import com.example.designsystem.InkIconButton
 import com.example.designsystem.InkOutlinedButton
 import com.example.designsystem.InkTheme
-import com.example.updater.UpdateStatus
 import java.util.Locale
 
 private enum class RootDestination(
@@ -316,6 +315,8 @@ fun DocRecorderMainShell(
                                         asrModelCount = asrModels.size,
                                         llmModelCount = llmModels.size,
                                         promptCount = promptTemplates.size,
+                                        installedVersionDisplay = viewModel.installedVersionDisplay,
+                                        isLocalBuild = viewModel.isLocalBuild,
                                         updateStatus = updateStatus,
                                         onApplyRecordingMode = { viewModel.applyRecordingMode(it) },
                                         onSelectFormat = { viewModel.setFormatProfile(it) },
@@ -327,8 +328,10 @@ fun DocRecorderMainShell(
                                         onSelectTheme = { viewModel.setThemeMode(it) },
                                         onSelectShape = { viewModel.setShapeStyle(it) },
                                         onSelectFont = { viewModel.setFontChoice(it) },
-                                        onSaveGitHubRepo = { o, r -> viewModel.setGitHubRepo(o, r) },
                                         onCheckUpdates = { viewModel.checkForUpdatesManual() },
+                                        onDownloadUpdate = { viewModel.downloadUpdate(it) },
+                                        onInstallUpdate = { viewModel.installDownloadedApk(it) },
+                                        onOpenReleasesPage = { viewModel.openReleasesPage(it) },
                                         onOpenModelsManager = { subScreen = SubScreen.ModelsManager },
                                         onOpenPromptsManager = { subScreen = SubScreen.PromptsManager },
                                         modifier = contentMod
@@ -338,6 +341,17 @@ fun DocRecorderMainShell(
                         }
                     }
                 }
+
+                // Barra discreta de actualización disponible / progreso en el pie
+                UpdateDiscreteBar(
+                    status = updateStatus,
+                    onDownload = { viewModel.downloadUpdate(it) },
+                    onInstall = { viewModel.installDownloadedApk(it) },
+                    onDismiss = { viewModel.dismissUpdateBanner() },
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                )
 
                 // Compact Monochrome Bottom Navigation Bar
                 if (!isExpanded && subScreen is SubScreen.None) {
@@ -383,50 +397,6 @@ fun DocRecorderMainShell(
                 style = InkTheme.typography.body
             )
         }
-    }
-
-    // GitHub Rolling Release Update Dialog
-    when (val upd = updateStatus) {
-        is UpdateStatus.UpdateAvailable -> {
-            InkDialog(
-                title = "Nueva versión v${upd.remote.versionName}",
-                onDismissRequest = { viewModel.dismissUpdateDialog() },
-                dismissText = "Más tarde",
-                confirmText = "Descargar e instalar",
-                onConfirm = { viewModel.downloadUpdate(upd.remote) }
-            ) {
-                Text(
-                    text = "Build ${upd.remote.versionCode} disponible en GitHub Releases (latest).",
-                    style = InkTheme.typography.subtitle
-                )
-                if (upd.remote.changelog.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = upd.remote.changelog,
-                        style = InkTheme.typography.body
-                    )
-                }
-            }
-        }
-        is UpdateStatus.Downloading -> {
-            InkDialog(
-                title = "Descargando v${upd.remote.versionName}",
-                onDismissRequest = {}
-            ) {
-                Text(
-                    text = "Progreso: ${upd.percent}%",
-                    style = InkTheme.typography.body.copy(fontFamily = DocFonts.Mono)
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { upd.percent / 100f },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = colors.ink,
-                    trackColor = colors.hairline
-                )
-            }
-        }
-        else -> Unit
     }
 }
 

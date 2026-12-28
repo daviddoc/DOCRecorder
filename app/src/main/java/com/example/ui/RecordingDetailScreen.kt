@@ -22,10 +22,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -63,6 +65,8 @@ import com.example.designsystem.InkDialog
 import com.example.designsystem.InkEmptyState
 import com.example.designsystem.InkFilterChip
 import com.example.designsystem.InkIconButton
+import com.example.designsystem.InkListRow
+import com.example.designsystem.InkModalBottomSheet
 import com.example.designsystem.InkOutlinedButton
 import com.example.designsystem.InkPageHeader
 import com.example.designsystem.InkPrimaryButton
@@ -99,10 +103,12 @@ fun RecordingDetailScreen(
     val recording by viewModel.observeRecording(recordingId).collectAsStateWithLifecycle(initialValue = null)
     val segments by viewModel.observeTranscript(recordingId).collectAsStateWithLifecycle(initialValue = emptyList())
     val summaries by viewModel.observeSummaries(recordingId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val isExportingWav by viewModel.isExportingWav.collectAsStateWithLifecycle()
 
     var activeTab by remember { mutableStateOf(DetailTab.TRANSCRIPT) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showExportSheet by remember { mutableStateOf(false) }
     var editingSegment by remember { mutableStateOf<TranscriptSegmentEntity?>(null) }
     var selectedPromptId by remember(promptTemplates) {
         mutableStateOf(promptTemplates.firstOrNull()?.id)
@@ -122,6 +128,21 @@ fun RecordingDetailScreen(
                 Toast.makeText(context, "Exportado correctamente en Markdown", Toast.LENGTH_SHORT).show()
             }.onFailure {
                 Toast.makeText(context, "Error al exportar: ${it.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val exportWavLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("audio/wav")
+    ) { uri ->
+        val rec = recording ?: return@rememberLauncherForActivityResult
+        if (uri != null) {
+            viewModel.exportRecordingToWav(rec.filePath, uri) { result ->
+                result.onSuccess {
+                    Toast.makeText(context, "Audio exportado en formato WAV", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, "Error al exportar WAV: ${it.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -204,7 +225,12 @@ fun RecordingDetailScreen(
                     item {
                         AudioMetadataCard(
                             recording = rec,
+                            isExportingWav = isExportingWav,
                             canCompress = rec.filePath.endsWith(".wav", ignoreCase = true) && !aiProgress.isRunning,
+                            onExportWav = {
+                                val safeName = rec.title.replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".wav"
+                                exportWavLauncher.launch(safeName)
+                            },
                             onCompressToM4a = { viewModel.compressRecordingToM4a(rec.id) }
                         )
                     }
@@ -370,16 +396,51 @@ fun RecordingDetailScreen(
                     .testTag("detail_copy_all_button")
             )
             InkPrimaryButton(
-                text = "Exportar .md",
+                text = if (isExportingWav) "Exportando WAV…" else "Exportar",
                 icon = Icons.Rounded.Download,
-                onClick = {
-                    val safeName = rec.title.replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".md"
-                    exportMdLauncher.launch(safeName)
-                },
+                enabled = !isExportingWav,
+                onClick = { showExportSheet = true },
                 modifier = Modifier
                     .weight(1f)
-                    .testTag("detail_export_md_button")
+                    .testTag("detail_export_button")
             )
+        }
+    }
+
+    // Export Options Sheet (.wav or .md)
+    if (showExportSheet) {
+        val safeBase = rec.title.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "DOCRecorder" }
+        InkModalBottomSheet(
+            title = "Exportar grabación",
+            onDismissRequest = { showExportSheet = false }
+        ) {
+            InkListRow(
+                title = "Exportar audio (.wav)",
+                subtitle = if (rec.filePath.endsWith(".wav", ignoreCase = true)) {
+                    "Copia directa sin pérdida (${rec.sampleRate} Hz · ${if (rec.channels == 2) "Estéreo" else "Mono"})"
+                } else {
+                    "Convierte el audio a WAV PCM 16-bit estándar en local"
+                },
+                leadingIcon = Icons.Rounded.AudioFile,
+                horizontalPadding = 4.dp,
+                onClick = {
+                    showExportSheet = false
+                    exportWavLauncher.launch("$safeBase.wav")
+                },
+                modifier = Modifier.testTag("detail_export_wav_option")
+            )
+            InkListRow(
+                title = "Exportar documento (.md)",
+                subtitle = "Ficha técnica, transcripción con tiempos y resúmenes en Markdown",
+                leadingIcon = Icons.Rounded.Description,
+                horizontalPadding = 4.dp,
+                onClick = {
+                    showExportSheet = false
+                    exportMdLauncher.launch("$safeBase.md")
+                },
+                modifier = Modifier.testTag("detail_export_md_option")
+            )
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 
@@ -507,7 +568,9 @@ private fun AudioPlayerCard(
 @Composable
 private fun AudioMetadataCard(
     recording: RecordingEntity,
+    isExportingWav: Boolean,
     canCompress: Boolean,
+    onExportWav: () -> Unit,
     onCompressToM4a: () -> Unit
 ) {
     val format = AudioFormatProfile.fromNameOrDefault(recording.audioFormat)
@@ -525,8 +588,18 @@ private fun AudioMetadataCard(
         if (!recording.transcriptionModelUsed.isNullOrBlank()) {
             MetaRow("Modelo ASR", recording.transcriptionModelUsed)
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        InkPrimaryButton(
+            text = if (isExportingWav) "Exportando WAV…" else "Exportar audio (.wav)",
+            icon = Icons.Rounded.AudioFile,
+            enabled = !isExportingWav,
+            onClick = onExportWav,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("detail_audio_export_wav_button")
+        )
         if (canCompress) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             InkOutlinedButton(
                 text = "Comprimir WAV → M4A (AAC)",
                 icon = Icons.Rounded.Compress,

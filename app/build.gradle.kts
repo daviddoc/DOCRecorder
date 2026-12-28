@@ -16,15 +16,36 @@ android {
     applicationId = "com.aistudio.docrecorder.vxlkpr"
     minSdk = 24
     targetSdk = 37
-    val ciVersionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
-    val ciVersionName = providers.gradleProperty("appVersionName").orNull ?: "1.0.0"
-    versionCode = ciVersionCode
-    versionName = ciVersionName
+    val versionPropsFile = rootProject.file("version.properties")
+    val appVersionName = if (versionPropsFile.exists()) {
+      versionPropsFile.readLines()
+        .firstOrNull { it.trim().startsWith("VERSION=") }
+        ?.substringAfter("=")
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?: "1.0.0"
+    } else {
+      "1.0.0"
+    }
+    val semverParts = appVersionName.split(".")
+    val computedVersionCode = if (semverParts.size == 3 && semverParts.all { it.toIntOrNull() != null }) {
+      semverParts[0].toInt() * 1_000_000 + semverParts[1].toInt() * 10_000 + semverParts[2].toInt() * 100
+    } else {
+      1_000_000
+    }
+    val docBuildNumber = providers.gradleProperty("docBuildNumber").orNull?.toIntOrNull() ?: 0
+    val docCommit = providers.gradleProperty("docCommit").orNull
+      ?.trim()
+      ?.replace("\"", "")
+      ?: ""
 
-    val ciRepoOwner = providers.gradleProperty("githubRepoOwner").orNull ?: ""
-    val ciRepoName = providers.gradleProperty("githubRepoName").orNull ?: "DOCRecorder"
-    buildConfigField("String", "GITHUB_REPO_OWNER", "\"$ciRepoOwner\"")
-    buildConfigField("String", "GITHUB_REPO_NAME", "\"$ciRepoName\"")
+    versionCode = computedVersionCode
+    versionName = appVersionName
+
+    buildConfigField("int", "BUILD_NUMBER", "$docBuildNumber")
+    buildConfigField("String", "COMMIT_SHA", "\"$docCommit\"")
+    buildConfigField("String", "GITHUB_REPO_OWNER", "\"daviddoc\"")
+    buildConfigField("String", "GITHUB_REPO_NAME", "\"DOCRecorder\"")
 
     ndk {
       abiFilters += listOf("arm64-v8a", "x86_64")

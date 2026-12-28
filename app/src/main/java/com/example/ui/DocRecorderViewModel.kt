@@ -7,9 +7,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.DocRecorderApp
 import com.example.ai.AiTaskProgress
 import com.example.ai.CuratedModelPreset
+import com.example.audio.AudioExporter
 import com.example.audio.PlaybackState
 import com.example.audio.RecorderState
 import com.example.audio.RecordingForegroundService
+import java.io.File
 import com.example.data.local.LocalModelEntity
 import com.example.data.local.PromptTemplateEntity
 import com.example.data.local.RecordingEntity
@@ -25,8 +27,9 @@ import com.example.domain.AudioSourceProfile
 import com.example.domain.DspConfig
 import com.example.domain.ModelType
 import com.example.domain.ThemeMode
-import com.example.updater.RemoteVersionInfo
 import com.example.updater.UpdateStatus
+import com.example.updater.UpdateValidator
+import com.example.updater.ValidatedUpdate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -121,21 +124,29 @@ class DocRecorderViewModel(application: Application) : AndroidViewModel(applicat
     private val _mediaImportState = MutableStateFlow(MediaImportState())
     val mediaImportState: StateFlow<MediaImportState> = _mediaImportState.asStateFlow()
 
+    private val _isExportingWav = MutableStateFlow(false)
+    val isExportingWav: StateFlow<Boolean> = _isExportingWav.asStateFlow()
+
     private var transferJob: Job? = null
     private var mediaImportJob: Job? = null
 
+    val installedVersionDisplay: String get() = updaterClient.installedVersionDisplay
+    val isLocalBuild: Boolean get() = updaterClient.isLocalBuild
+
     init {
-        // Non-blocking startup update check (skipped silently when strictOfflineMode is enabled)
+        // Comprobación automática al abrir la app (máximo cada 5 minutos; nunca en compilaciones locales ni offline)
+        checkForUpdatesOnOpen()
+    }
+
+    fun checkForUpdatesOnOpen() {
         viewModelScope.launch {
             val prefs = prefsRepo.preferencesFlow.first()
-            if (!prefs.strictOfflineMode && prefs.githubOwner.isNotBlank()) {
-                updaterClient.checkForUpdates(
-                    repoOwner = prefs.githubOwner,
-                    repoName = prefs.githubRepo,
-                    strictOfflineMode = prefs.strictOfflineMode,
-                    silent = true
-                )
-            }
+            updaterClient.checkForUpdates(
+                strictOfflineMode = prefs.strictOfflineMode,
+                silent = true,
+                lastCheckedMs = prefs.lastUpdateCheckMs,
+                onCheckedTimestamp = { ts -> prefsRepo.setLastUpdateCheckMs(ts) }
+            )
         }
     }
 
@@ -266,6 +277,24 @@ class DocRecorderViewModel(application: Application) : AndroidViewModel(applicat
         segments: List<TranscriptSegmentEntity>,
         summaries: List<SummaryEntity>
     ): String = repository.buildMarkdownExport(recording, segments, summaries)
+
+    fun exportRecordingToWav(
+        filePath: String,
+        destUri: Uri,
+        onComplete: (Result<Unit>) -> Unit
+    ) {
+        if (_isExportingWav.value) return
+        viewModelScope.launch {
+            _isExportingWav.value = true
+            val result = AudioExporter.exportToWav(
+                context = getApplication(),
+                sourceFile = File(filePath),
+                destUri = destUri
+            )
+            _isExportingWav.value = false
+            onComplete(result)
+        }
+    }
 
     // --- AI Inference ---
     fun transcribeRecording(recordingId: Long) {
@@ -486,25 +515,33 @@ class DocRecorderViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { prefsRepo.setGitHubRepo(owner, repo) }
     }
 
-    // --- Updater ---
+    // --- Actualizaciones ---
     fun checkForUpdatesManual() {
         viewModelScope.launch {
             val prefs = preferences.value
             updaterClient.checkForUpdates(
-                repoOwner = prefs.githubOwner,
-                repoName = prefs.githubRepo,
                 strictOfflineMode = prefs.strictOfflineMode,
-                silent = false
+                silent = false,
+                lastCheckedMs = 0L,
+                onCheckedTimestamp = { ts -> prefsRepo.setLastUpdateCheckMs(ts) }
             )
         }
     }
 
-    fun downloadUpdate(remote: RemoteVersionInfo) {
-        viewModelScope.launch { updaterClient.downloadAndPrepareApk(remote) }
+    fun downloadUpdate(update: ValidatedUpdate) {
+        viewModelScope.launch { updaterClient.downloadAndInstall(update) }
     }
 
-    fun dismissUpdateDialog() {
-        updaterClient.dismissPrompt()
+    fun installDownloadedApk(apkFile: File) {
+        updaterClient.launchApkInstaller(apkFile)
+    }
+
+    fun dismissUpdateBanner() {
+        updaterClient.dismissBanner()
+    }
+
+    fun openReleasesPage(url: String = UpdateValidator.RELEASES_PAGE_URL) {
+        updaterClient.openReleasesInBrowser(url)
     }
 
     override fun onCleared() {

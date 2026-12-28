@@ -1,0 +1,170 @@
+name: Compilar Android
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Etiqueta de la versión a compilar y subir a borrador (ej. v1.1.0)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    name: Compilar y probar APK (R8 + firmado)
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.meta.outputs.commit }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 1
+
+      - name: Configurar JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configurar Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Aceptar licencias de Android SDK
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Calcular versión y commit real del código compilado
+        id: meta
+        run: |
+          DOC_COMMIT="$(git rev-parse --short=7 HEAD)"
+          APP_VERSION="$(python3 scripts/version.py actual)"
+          echo "commit=${DOC_COMMIT}" >> "$GITHUB_OUTPUT"
+          echo "version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "DOC_COMMIT=${DOC_COMMIT}" >> "$GITHUB_ENV"
+          echo "Versión: ${APP_VERSION} · Commit: ${DOC_COMMIT} · Compilación: ${{ github.run_number }}"
+
+      - name: Incluir AAR oficial de sherpa-onnx (ARM64)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p app/libs
+          API_JSON=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest || echo "{}")
+          AAR_URL=$(echo "$API_JSON" \
+            | jq -r '(.assets // [])[] | select(.name | test("^sherpa-onnx-[0-9]+\\.[0-9]+\\.[0-9]+\\.aar$")) | .browser_download_url' \
+            | head -n 1)
+          if [ -z "$AAR_URL" ] || [ "$AAR_URL" = "null" ]; then
+            AAR_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases?per_page=10" \
+              | jq -r '(.[]?.assets // [])[] | select(.name | test("^sherpa-onnx-[0-9]+\\.[0-9]+\\.[0-9]+\\.aar$")) | .browser_download_url' \
+              | head -n 1 || true)
+          fi
+          if [ -n "$AAR_URL" ] && [ "$AAR_URL" != "null" ]; then
+            echo "Descargando sherpa-onnx AAR oficial: $AAR_URL"
+            curl -fSL "$AAR_URL" -o app/libs/sherpa-onnx.aar
+            ls -lh app/libs/sherpa-onnx.aar
+          else
+            echo "AVISO: No se encontró el AAR estándar de sherpa-onnx; se compila sin AAR embebido."
+          fi
+
+      - name: Preparar almacenes de firma (conservar siempre la misma firma)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -noprompt -keystore debug.keystore \
+                -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass android -keypass android \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/release.jks"
+            echo "KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
+          elif [ -f my-upload-key.jks ]; then
+            echo "KEYSTORE_PATH=${PWD}/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            if [ -n "${{ inputs.tag }}" ]; then
+              echo "::error::Falta el secreto KEYSTORE_BASE64. Configúralo en GitHub Secrets para conservar la misma firma al publicar."
+              exit 1
+            fi
+            echo "::warning::KEYSTORE_BASE64 no configurado; usando clave efímera solo para prueba manual."
+            keytool -genkeypair -noprompt -keystore "${{ runner.temp }}/release.jks" \
+              -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "docrecorder" -keypass "docrecorder" \
+              -dname "CN=DOCRecorder,O=Local,C=ES"
+            echo "KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=docrecorder" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=docrecorder" >> "$GITHUB_ENV"
+          fi
+
+      - name: Ejecutar pruebas unitarias y compilar APK release firmado
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
+          ${GRADLE_CMD} :app:testDebugUnitTest :app:assembleRelease \
+            -PdocBuildNumber=${{ github.run_number }} \
+            -PdocCommit=${{ steps.meta.outputs.commit }} \
+            --no-daemon --stacktrace
+
+      - name: Guardar artefacto temporal de compilación
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 5
+          if-no-files-found: error
+
+  subir:
+    name: Subir APK y manifiesto a borrador
+    if: ${{ inputs.tag != '' }}
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar código de la etiqueta
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 1
+
+      - name: Recuperar APK compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: dist
+
+      - name: Subir binario y manifiesto JSON a la release en borrador
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOC_COMMIT: ${{ needs.compilar.outputs.commit }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 scripts/publicar.py subir dist/app-release.apk android arm64 "${{ inputs.tag }}"

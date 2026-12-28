@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.BuildConfig
@@ -41,7 +42,8 @@ data class UserPreferences(
     val shapeStyle: InkShapeStyle = InkShapeStyle.ROUNDED,
     val fontChoice: DocFontChoice = DocFontChoice.PUBLIC_SANS,
     val githubOwner: String = BuildConfig.GITHUB_REPO_OWNER,
-    val githubRepo: String = BuildConfig.GITHUB_REPO_NAME
+    val githubRepo: String = BuildConfig.GITHUB_REPO_NAME,
+    val lastUpdateCheckMs: Long = 0L
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -65,6 +67,7 @@ class UserPreferencesRepository(private val context: Context) {
         val FONT_CHOICE = stringPreferencesKey("font_choice")
         val GITHUB_OWNER = stringPreferencesKey("github_owner")
         val GITHUB_REPO = stringPreferencesKey("github_repo")
+        val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.docRecorderDataStore.data.map { prefs ->
@@ -93,7 +96,8 @@ class UserPreferencesRepository(private val context: Context) {
             fontChoice = DocFontChoice.entries.firstOrNull { it.name == prefs[Keys.FONT_CHOICE] }
                 ?: DocFontChoice.PUBLIC_SANS,
             githubOwner = prefs[Keys.GITHUB_OWNER]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO_OWNER,
-            githubRepo = prefs[Keys.GITHUB_REPO]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO_NAME
+            githubRepo = prefs[Keys.GITHUB_REPO]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO_NAME,
+            lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
         )
     }
 
@@ -162,6 +166,10 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setGitHubRepo(owner: String, repo: String) = edit {
         it[Keys.GITHUB_OWNER] = owner.trim()
         it[Keys.GITHUB_REPO] = repo.trim().ifBlank { "DOCRecorder" }
+    }
+
+    suspend fun setLastUpdateCheckMs(timestampMs: Long) = edit {
+        it[Keys.LAST_UPDATE_CHECK_MS] = timestampMs
     }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
